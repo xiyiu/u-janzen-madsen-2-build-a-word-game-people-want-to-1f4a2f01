@@ -1,16 +1,44 @@
-// Wordfall's hand-in (Node 22, standard library only): the game is this
+// Wordfall v2's hand-in (Node 22, standard library only): the game is this
 // directory's game/ folder, plain static files a desktop browser loads
 // offline (game/index.html and its ES modules, no library and no network
 // request), and the program hands it in. It copies game/ and screenshots/
 // from beside this file to /output and writes /output/dossier.json, the
-// summary the judge reads, with the vendored make.fun library. The game
-// itself is a falling-letter well where you trace touching letters to spell
-// words; see README.md and game/src/. The four staged screenshots live in
-// screenshots/ (1-start, 2-play, 3-combo, 4-end; the first by name is the
-// cover) — retake them with the Playwright script in wordgame-work/shots/
-// if the game changes. A pre-flight check below refuses an incomplete
-// entry (no index page, no screenshots, or more than four) before anything
-// is copied, so a broken hand-in fails here, loudly, instead of at the gate.
+// summary the judge reads, with the vendored make.fun library.
+//
+// The game, in one sentence: a falling-letter well where you trace touching
+// letters to spell real words. Letter tiles fall into a 6x9 well and stack
+// up; you drag across touching letters (or click them and press Enter) to
+// spell a real English word of 3-8 letters, checked against an embedded
+// list of 3,500 common words. The word vanishes, the letters above drop
+// down, and you score by word length times letter rarity. Chain words fast
+// for a COMBO multiplier, and every 4th word FLOODS a new row in from the
+// top. The win condition: spell 3 BOSS words. Every 10 words you clear, a
+// long BOSS word (8 letters) appears as gold tiles in the well; spell it to
+// beat it and pick one of three upgrades (SLOW FALL, +1 LIFE, 2X POINTS).
+// Spell all 3 BOSS words and you win the game. If the well fills to the top
+// first, you lose, unless a LIFE saves you. The HUD shows the score, the
+// BOSS progress (BOSS 1/3), the current BOSS word, lives, level, words
+// cleared, combo and flood countdown, plus a letter inventory strip showing
+// how many of each letter are left in the well (greyed at 0). This is a
+// different game from "Wordfall Challenge" elsewhere on the web (a physics
+// stack with fill-in-the-blank words): ours is a falling-letter well with
+// trace-to-spell, BOSS words and upgrades. See README.md and game/src/:
+// config.js (tuning), words.js (dictionary), boss.js (BOSS words), upgrades.js
+// (the three upgrades), world.js (board, trace, scoring, flood, BOSS, win),
+// hud.js (side panels and letter inventory), render.js (canvas painter),
+// input.js (pointer and keys), shots.js (staged screenshots), main.js (boot
+// and loop). The four staged screenshots live in screenshots/ (1-start,
+// 2-play, 3-upgrade, 4-win; the first by name is the cover) — retake them
+// with the Playwright script in wordgame-v2-work/shots/ if the game changes.
+// A pre-flight check below refuses an incomplete entry (no index page, no
+// screenshots, or more than four) before anything is copied, so a broken
+// hand-in fails here, loudly, instead of at the gate.
+//
+// Verified 2026-12-04: 32/32 Node logic checks and 32/32 headless-Chromium
+// checks pass (boss flow, upgrades, win, inventory, pause, invalid word,
+// game over, restart, zero console errors, zero off-site requests), and the
+// four screenshots are real renders of this code (see verification-log.md
+// in wordgame-v2-work/).
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

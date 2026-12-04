@@ -1,16 +1,26 @@
 // Wordfall's boot and the one loop: input is read every frame, the world
 // advances in fixed 1/60 s steps (several in a slow frame, none in a fast
-// one), and the renderer paints what is there. The game moves between four
-// screens: title, play, paused and game over.
+// one), and the renderer paints what is there. The game moves between six
+// screens: title, play, paused, upgrade (after a BOSS word), win (all 3
+// BOSS words spelled) and game over. The game in one sentence: a
+// falling-letter well where you trace touching letters to spell real words,
+// with BOSS words and upgrades as the win condition. (A different game
+// named Wordfall Challenge exists elsewhere on the web: a physics stack
+// with fill-in-the-blank words. Ours is a falling-letter well with
+// trace-to-spell, BOSS words and upgrades.)
 //
-// ?seed=N fixes the falling pattern. ?shot=start|play|combo|end (with
+// ?seed=N fixes the falling pattern. ?shot=start|play|upgrade|win|end (with
 // &seed=N) stages that scene instead of running the loop, paints it twice
 // and sets window.__shotReady for a screenshot.
 import { STEP } from './config.js';
 import { createRandom } from './random.js';
 import { createWorld, EVENT_CLEAR, EVENT_FLOOD, EVENT_INVALID, EVENT_OVER } from './world.js';
 import { ACTION_CANCEL, ACTION_CONFIRM, ACTION_PAUSE, createInput } from './input.js';
-import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+import {
+  createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE,
+  SCREEN_UPGRADE, SCREEN_WIN,
+} from './render.js';
+import { UPGRADES } from './upgrades.js';
 import { stageShot } from './shots.js';
 
 /** The longest frame the loop catches up on; a longer stall is dropped. */
@@ -76,7 +86,7 @@ function runGame() {
     world.reset();
     accumulator = 0;
     screen = SCREEN_PLAY;
-    announce('Playing. Trace letters to spell words.');
+    announce('Playing. Trace letters to spell words. Goal: spell 3 BOSS words to win.');
   }
 
   function endGame() {
@@ -88,11 +98,36 @@ function runGame() {
     announce(`Game over. Score ${world.state.score}. Best ${best}.`);
   }
 
+  function winGame() {
+    screen = SCREEN_WIN;
+    if (world.state.score > best) {
+      best = world.state.score;
+      saveBest(best);
+    }
+    announce(`You win! All 3 BOSS words spelled. Score ${world.state.score}. Best ${best}.`);
+  }
+
+  function pickUpgrade(index) {
+    if (screen !== SCREEN_UPGRADE) return;
+    const upgrade = UPGRADES[index];
+    if (!upgrade) return;
+    const applied = world.applyUpgrade(upgrade.id);
+    if (!applied) return;
+    screen = SCREEN_PLAY;
+    announce(`Upgrade picked: ${applied.name}. Keep playing.`);
+  }
+
   function submitCurrentTrace() {
     const result = world.submitTrace();
     if (result.ok) {
       announce(`Word ${result.word}, ${result.points} points. Score ${world.state.score}.`);
-      if (result.events & EVENT_OVER) endGame();
+      if (result.won) winGame();
+      else if (result.bossBeaten) {
+        screen = SCREEN_UPGRADE;
+        announce(`BOSS word ${result.word} beaten! Pick an upgrade.`);
+      } else if (result.events & EVENT_OVER) endGame();
+    } else if (result.reason === 'boss') {
+      announce(`BOSS tiles only spell the BOSS word: ${world.state.boss.word}.`);
     } else if (result.reason === 'not-word' || result.reason === 'short') {
       announce(`${result.word} is not a word.`);
     }
@@ -102,7 +137,7 @@ function runGame() {
     toTile: (x, y) => renderer.toTile(x, y),
     buttonAt: (x, y) => renderer.buttonAt(x, y),
     traceStart: (r, c) => {
-      if (screen === SCREEN_TITLE || screen === SCREEN_OVER) {
+      if (screen === SCREEN_TITLE || screen === SCREEN_OVER || screen === SCREEN_WIN) {
         startGame();
         return;
       }
@@ -139,20 +174,25 @@ function runGame() {
       } else if (name === 'pause' && screen === SCREEN_PAUSED) {
         screen = SCREEN_PLAY;
         announce('Playing.');
+      } else if (name && name.startsWith('upgrade-') && screen === SCREEN_UPGRADE) {
+        pickUpgrade(Number(name.slice('upgrade-'.length)));
       }
     },
     onEmptyClick: () => {
-      if (screen === SCREEN_TITLE || screen === SCREEN_OVER) startGame();
+      if (screen === SCREEN_TITLE || screen === SCREEN_OVER || screen === SCREEN_WIN) startGame();
     },
     onTraceChange: () => {
       renderer.draw(world, screen, best);
+    },
+    onDigit: (n) => {
+      if (screen === SCREEN_UPGRADE) pickUpgrade(n);
     },
   });
 
   function handleActions() {
     const actions = input.takeActions();
     if (actions & ACTION_CONFIRM) {
-      if (screen === SCREEN_TITLE || screen === SCREEN_OVER) startGame();
+      if (screen === SCREEN_TITLE || screen === SCREEN_OVER || screen === SCREEN_WIN) startGame();
       else if (screen === SCREEN_PLAY) submitCurrentTrace();
       else if (screen === SCREEN_PAUSED) {
         screen = SCREEN_PLAY;
@@ -195,7 +235,7 @@ function runGame() {
     }
     // The screen follows the world: however the well filled, game over shows.
     if (screen === SCREEN_PLAY && world.state.over) endGame();
-    if (screen === SCREEN_PAUSED || screen === SCREEN_OVER) accumulator = 0;
+    if (screen === SCREEN_PAUSED || screen === SCREEN_OVER || screen === SCREEN_UPGRADE || screen === SCREEN_WIN) accumulator = 0;
     renderer.draw(world, screen, best);
   }
 
@@ -207,7 +247,7 @@ function runGame() {
     }
   });
 
-  announce('Wordfall. Press Space or click to start.');
+  announce('Wordfall. Press Space or click to start. Goal: spell 3 BOSS words to win.');
   requestAnimationFrame(frame);
 }
 

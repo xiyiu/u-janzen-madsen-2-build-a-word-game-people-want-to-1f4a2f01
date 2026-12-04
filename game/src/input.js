@@ -12,6 +12,7 @@ export const ACTION_CANCEL = 4;
  * - traceStart(r, c), traceExtend(r, c), traceSubmit(), traceClick(r, c)
  * - onButton(name), onEmptyClick()
  * - onTraceChange(): repaint after the traced path changes
+ * - onDigit(n): keys 1/2/3 on the upgrade screen pick upgrade n
  * Actions (confirm / pause / cancel) are queued and taken with takeActions.
  */
 export function createInput(canvas, hooks) {
@@ -34,11 +35,16 @@ export function createInput(canvas, hooks) {
     const rect = canvas.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
+    // Buttons first: on the upgrade screen the three cards sit over the
+    // well, so a card click must reach the button before the tile under it.
+    const button = hooks.buttonAt ? hooks.buttonAt(x, y) : null;
+    if (button) {
+      hooks.onButton(button);
+      return;
+    }
     const cell = hooks.toTile(x, y);
     if (!cell) {
-      const button = hooks.buttonAt ? hooks.buttonAt(x, y) : null;
-      if (button) hooks.onButton(button);
-      else hooks.onEmptyClick();
+      hooks.onEmptyClick();
       return;
     }
     dragging = true;
@@ -90,6 +96,8 @@ export function createInput(canvas, hooks) {
       queue(ACTION_PAUSE);
     } else if (key === 'Backspace' || key === 'Delete') {
       queue(ACTION_CANCEL);
+    } else if (key === '1' || key === '2' || key === '3') {
+      if (hooks.onDigit) hooks.onDigit(Number(key) - 1);
     }
   });
 

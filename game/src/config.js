@@ -10,8 +10,8 @@ export const MAX_WORD = 8;
 export const STEP = 1 / 60;
 
 /** A traced word must be at least this long to count. */
-export const TILE = 70;
-export const GAP = 6;
+export const TILE = 66;
+export const GAP = 5;
 
 /** The design canvas the renderer lays out in (scaled to the window). */
 export const DESIGN_W = 1120;
@@ -23,6 +23,12 @@ export const WELL_Y = 20;
 
 /** How many cleared words between one flood row and the next. */
 export const FLOOD_EVERY = 4;
+
+/** How many cleared words between one BOSS word and the next. */
+export const BOSS_EVERY = 10;
+
+/** How many BOSS words you must spell to win the game. */
+export const BOSS_TOTAL = 3;
 
 /** Seconds a chain of quick words keeps its combo alive. */
 export const COMBO_WINDOW = 4;
